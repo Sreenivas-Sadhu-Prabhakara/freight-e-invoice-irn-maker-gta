@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+<title>Freight E-Invoice IRN Maker (GTA) · Open MSME</title>
+<meta name="description" content="A free, single-binary tool for goods transport agencies, freight forwarders and 3PLs in India: freight invoices under SAC 9965/9967 with the GTA reverse charge worked out, an e-invoice applicability check, the IRP JSON file, a check of the IRP's signed reply, and a PDF with the IRN and signed QR code.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Freight E-Invoice IRN Maker <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Logistics · India · GST</p>
+    <h1>Freight e-invoices for GTAs, 3PLs and forwarders</h1>
+    <p class="lede">Bill freight under SAC 9965/9967 with the GTA reverse charge worked out, find out whether the invoice needs an IRN at all, make the IRP's JSON file, paste the IRP's reply back so the tool can check that the signed QR really certifies this invoice, and print it to PDF with the IRN and the QR code on it.</p>
+    <div class="who">
+      <span class="pill">GTAs, 3PLs, freight forwarders</span>
+      <span class="pill reg">Rule 48(4) CGST Rules · Notf. 13/2017-CT(R) · Notf. 13/2020-CT · s. 12(8) IGST Act</span>
+      <span class="pill">One binary, runs on your own machine</span>
+    </div>
+  </section>
+
+  <div class="prose">
+
+    <h2>What it does</h2>
+    <p>Four jobs that a logistics billing desk does by hand, in one place:</p>
+    <ol class="steps">
+      <li><strong>Works out the GST on each freight line.</strong> GTA freight by road goes under reverse charge, under one of the two forward-charge options, or is exempt, depending on whether you have opted to pay tax yourself and on who the recipient is. Other logistics services (handling, warehousing, forwarding) go under forward charge at the rate you enter. Place of supply follows section 12(8) of the IGST Act, which decides IGST against CGST + SGST.</li>
+      <li><strong>Tells you whether the invoice needs an IRN.</strong> It checks the buyer is registered (e-invoicing is B2B), that the invoice is not a bill of supply, whether your business is a GTA (GTAs are exempt from e-invoicing), and whether your turnover is above the threshold you have set.</li>
+      <li><strong>Makes the IRP file.</strong> A JSON file in the IRP's e-invoice schema, version 1.1, with <code>RegRev</code> set to <code>Y</code> when reverse charge applies, amounts built from whole paise, and the IRP's document-number rule checked before you upload.</li>
+      <li><strong>Checks the reply and prints the invoice.</strong> Paste what the IRP returned. The tool reads the signed QR, compares every field the IRP certified (seller and buyer GSTIN, number, type, date, total, item count, IRN) with the invoice, verifies the RS256 signature if you have put the IRP's public key on file, locks the invoice, and prints a PDF with the IRN, acknowledgement and QR code drawn on it.</li>
+    </ol>
+    <p>It never talks to the IRP. You upload the file through your GSP, your ERP or the IRP's own offline tool, and bring the reply back. That keeps API credentials out of a small tool and means it works with whichever route you already use.</p>
+
+    <h2>Who it's for</h2>
+    <p>Goods transport agencies, third-party logistics providers and freight forwarders in India who bill registered businesses: the firm whose accounting package does not handle GTA reverse charge cleanly, or whose turnover has crossed the e-invoice threshold and who now needs an IRN on every B2B invoice.</p>
+
+    <h2>A worked example</h2>
+    <p>A Bengaluru GTA (GSTIN state 29) that has <em>not</em> opted to pay tax itself carries a truck load to Hosur for a Tamil Nadu company (GSTIN state 33). Freight ₹45,000, consignment note CN-1042.</p>
+    <pre>Recipient registered        → place of supply = Tamil Nadu (33), s. 12(8)(a)
+33 ≠ 29                      → inter-state: IGST
+GTA not opted, recipient on
+  the reverse-charge list    → reverse charge at 5%      (figure editable)
+IGST 5% of 45,000.00         = 2,250.00  payable by the recipient
+Amount payable to the GTA    = 45,000.00
+IRP file                       RegRev "Y", AssVal 45000.00, IgstVal 2250.00,
+                               TotInvVal 47250.00
+e-invoicing                  → optional: a GTA is exempt (Notf. 13/2020-CT)</pre>
+    <p>The same freight for a Karnataka customer, with the GTA having declared forward charge at the higher rate, comes out as CGST 6% + SGST 6% = ₹2,700 each, collected by the GTA. Billed to an unregistered individual, it is exempt and printed as a bill of supply, with no IRN.</p>
+
+    <h2>The rules it implements</h2>
+    <h3>When an IRN is needed</h3>
+    <p>Rule 48(4) of the CGST Rules requires an invoice to be reported to the IRP and carry an IRN for notified classes of registered persons. The class is defined by aggregate turnover in any financial year from 2017-18 exceeding a threshold — <strong>₹5 crore from 1 August 2023</strong> (Notification 10/2023–Central Tax). The threshold is a figure in Settings, labelled <em>check current rules</em>.</p>
+    <p>Notification 13/2020–Central Tax, as amended, exempts certain registered persons whatever their turnover. Among them is <strong>a goods transport agency supplying services in relation to transportation of goods by road in a goods carriage</strong>. So a pure GTA needs no IRN; a freight forwarder or 3PL above the threshold does. The tool says which applies and why, and still lets a GTA make the file if it wants to report voluntarily.</p>
+    <p>Taxpayers above a further turnover must report an invoice to the IRP within a fixed number of days of its date. The tool warns when an invoice is older than that window. Both the window (30 days) and the turnover it applies at (₹10 crore) are figures in Settings, labelled <em>check current rules</em>.</p>
+
+    <h3>GTA reverse charge and the forward-charge options</h3>
+    <p>Notification 13/2017–Central Tax (Rate), as amended, under section 9(3) of the CGST Act, puts the tax on GTA services on the recipient when the GTA has not opted to pay it, and the recipient is one of: a factory registered under the Factories Act, 1948; a registered society; a co-operative society; a person registered under GST; a body corporate; a partnership firm or association of persons; or a casual taxable person. Notification 11/2017–Central Tax (Rate), as amended, lets a GTA declare that it will pay tax itself at one of two rates, the lower without input tax credit and the higher with it. GTA services to an unregistered person outside that list are exempt under Notification 12/2017–Central Tax (Rate), as amended.</p>
+    <p>The three rates (5% reverse charge, 5% and 12% forward charge) ship as defaults, labelled <em>check current rules</em>. Notification 12/2017 also exempts GTA carriage of particular goods (agricultural produce; milk, salt and food grain; organic manure; registered newspapers; relief materials; defence equipment) and small consignments — freight on one carriage, or for all goods to one consignee, at or below a limit. The two limits (₹1,500 and ₹750) are figures in Settings.</p>
+
+    <h3>Place of supply</h3>
+    <p>Section 12(8) of the IGST Act: for transportation of goods, the place of supply is the recipient's location if the recipient is registered, and otherwise where the goods are handed over for transport.</p>
+
+    <h3>The IRN, the signed QR and cancellation</h3>
+    <p>The IRP issues one IRN per supplier GSTIN, financial year, document type and document number, and rejects a second request for the same number — even after the first IRN is cancelled. The tool enforces the same uniqueness, refuses edits once an IRN is attached (the IRP has no amendment), and records cancellations only inside the IRP's cancellation window (24 hours from the acknowledgement, a figure in Settings). After that, the remedy is a credit note.</p>
+
+    <h2>Install &amp; run</h2>
+    <p>One binary, nothing outside the Go standard library. With Go 1.25 or later:</p>
+    <pre>git clone https://github.com/Sreenivas-Sadhu-Prabhakara/freight-e-invoice-irn-maker-gta
+cd freight-e-invoice-irn-maker-gta
+go build -o freight-e-invoice-irn-maker-gta .
+./freight-e-invoice-irn-maker-gta
+# open http://127.0.0.1:8080/
+
+# another port or data file
+./freight-e-invoice-irn-maker-gta -addr 127.0.0.1:8153 -data ~/freight-invoices.json
+
+# run the tests
+go test ./...</pre>
+    <p>Start under <strong>Business &amp; settings</strong>: your GSTIN, address, whether you are a GTA, your GTA tax option and your turnover. Then make an invoice.</p>
+
+    <h2>What it stores</h2>
+    <p>One JSON file at the path given by <code>-data</code>, written with owner-only permissions and atomically, so an interrupted save cannot corrupt it. It holds your details, your figures, your invoices and the IRP replies you attached. Nothing leaves your machine: the interface is embedded in the binary, the tool binds to loopback, and it makes no outbound network call — no account, no telemetry, no connection to the IRP or any GSP. The QR code is drawn by the tool's own encoder and the PDF by its own writer.</p>
+
+    <div class="featgrid">
+      <div class="feat"><h3>GTA tax, decided</h3><p>Reverse charge, forward charge at either rate, or exempt — with the notification it rests on printed against each line.</p></div>
+      <div class="feat"><h3>IRN or not?</h3><p>B2B, bill of supply, GTA exemption and the turnover threshold, checked in that order, with the reason in words.</p></div>
+      <div class="feat"><h3>IRP schema 1.1 file</h3><p>Amounts from whole paise, dates as DD/MM/YYYY, RegRev for reverse charge, credit and debit notes with the original invoice.</p></div>
+      <div class="feat"><h3>Signed QR, checked</h3><p>Every certified field compared with the invoice; RS256 signature verified against the IRP key you put on file.</p></div>
+      <div class="feat"><h3>PDF with QR</h3><p>A4 invoice with IRN, acknowledgement, QR code, reverse-charge declaration and amount in words in the Indian system.</p></div>
+      <div class="feat"><h3>Locked once reported</h3><p>No edits after an IRN, one number per financial year, cancellations only inside the window.</p></div>
+    </div>
+
+    <div class="note">
+      <p><strong>Scope and accuracy.</strong> This is a billing aid, not tax advice and not a GSP. It does not connect to the IRP, does not generate e-way bills, and covers domestic B2B supplies only — no exports, SEZ supplies or B2C dynamic QR. Under reverse charge the IRP file includes the tax in the invoice value, the way the IRP's arithmetic checks expect; confirm your GSP's treatment. Whether the GTA exemption from e-invoicing covers non-GTA lines on the same invoice is a question for your adviser. Rates, thresholds and time limits change by notification; every one is a figure you can change, and the tool follows your figure.</p>
+    </div>
+
+  </div>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span><a href="https://github.com/Sreenivas-Sadhu-Prabhakara/freight-e-invoice-irn-maker-gta">Source</a> · <a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a></span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+</body>
+</html>

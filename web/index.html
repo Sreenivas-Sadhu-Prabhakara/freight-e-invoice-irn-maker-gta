@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; connect-src 'self'">
+<meta name="robots" content="noindex, nofollow">
+<title>Freight E-Invoice IRN Maker (GTA) · Open MSME</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Freight E-Invoice IRN Maker <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <span class="tag" id="data-file" title="Where your invoices are stored"></span>
+    <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Logistics · India · GST</p>
+    <h1>Freight invoices with the right GST, the IRP file and the signed QR</h1>
+    <p class="lede">Bill freight under SAC 9965/9967 with the GTA reverse charge worked out for you, see whether the invoice needs an IRN at all, make the IRP's JSON, paste the IRP's reply back to check and keep the IRN, and print the invoice with its signed QR code.</p>
+    <div class="who">
+      <span class="pill">GTAs, 3PLs, freight forwarders</span>
+      <span class="pill reg">Rule 48(4) CGST Rules · Notf. 13/2017-CT(R) · Notf. 13/2020-CT</span>
+      <span class="pill">Runs on your machine · sends nothing</span>
+    </div>
+  </section>
+
+  <nav class="tabs seg" aria-label="Sections">
+    <button type="button" data-tab="list" aria-pressed="true">Invoices</button>
+    <button type="button" data-tab="edit" aria-pressed="false">Invoice</button>
+    <button type="button" data-tab="settings" aria-pressed="false">Business &amp; settings</button>
+  </nav>
+
+  <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
+
+  <!-- invoices -->
+  <section class="card panel" id="panel-list">
+    <h2>Invoices, newest first</h2>
+    <div class="counts" id="counts"></div>
+    <div class="tablewrap">
+      <table class="breakdown" id="list-table">
+        <thead><tr><th>Number</th><th>Date</th><th>Buyer</th><th class="num">Payable</th><th>RCM</th><th>IRN</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="empty" id="list-empty" hidden>No invoices yet. Fill in your business under <strong>Business &amp; settings</strong>, then start one.</p>
+    <div class="btnrow"><button class="btn primary" type="button" id="new-invoice">New invoice</button></div>
+  </section>
+
+  <!-- invoice editor -->
+  <section class="panel" id="panel-edit" hidden>
+    <div class="cols calc">
+      <section class="card">
+        <h2 id="edit-title">New invoice</h2>
+        <form id="inv-form" autocomplete="off">
+          <div class="row3">
+            <div class="field"><label for="f-docType">Document</label>
+              <select id="f-docType" name="docType"><option value="INV">Invoice</option><option value="CRN">Credit note</option><option value="DBN">Debit note</option></select></div>
+            <div class="field"><label for="f-no">Number <span class="hint">max 16</span></label><input type="text" id="f-no" name="no" maxlength="16" placeholder="SR/2026-27/0042"></div>
+            <div class="field"><label for="f-date">Date</label><div class="inp"><input type="date" id="f-date" name="date"></div></div>
+          </div>
+          <div class="row2" id="ref-row" hidden>
+            <div class="field"><label for="f-refNo">Against invoice</label><input type="text" id="f-refNo" name="refNo"></div>
+            <div class="field"><label for="f-refDate">Its date</label><div class="inp"><input type="date" id="f-refDate" name="refDate"></div></div>
+          </div>
+
+          <h3 class="sub">Bill to</h3>
+          <div class="row2">
+            <div class="field"><label for="b-gstin">GSTIN <span class="hint">blank if unregistered</span></label><input type="text" id="b-gstin" data-buyer="gstin" maxlength="15"></div>
+            <div class="field"><label for="b-legalName">Legal name</label><input type="text" id="b-legalName" data-buyer="legalName"></div>
+          </div>
+          <div class="row2" id="unreg-row">
+            <div class="field"><label for="b-kind">Unregistered buyer is a</label>
+              <select id="b-kind" data-buyer="kind">
+                <option value="unregistered">Individual or other person</option>
+                <option value="factory">Factory (Factories Act, 1948)</option>
+                <option value="society">Registered society</option>
+                <option value="coop">Co-operative society</option>
+                <option value="body-corporate">Body corporate</option>
+                <option value="partnership">Partnership firm / AOP</option>
+                <option value="casual">Casual taxable person</option>
+              </select></div>
+            <div class="field"><label for="f-handover">Goods handed over in <span class="hint">sets place of supply</span></label><select id="f-handover" name="handoverState"></select></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="b-addr1">Address</label><input type="text" id="b-addr1" data-buyer="addr1"></div>
+            <div class="field"><label for="b-addr2">Address line 2</label><input type="text" id="b-addr2" data-buyer="addr2"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="b-location">Town or city</label><input type="text" id="b-location" data-buyer="location"></div>
+            <div class="field"><label for="b-pin">PIN code</label><input type="text" id="b-pin" data-buyer="pin" maxlength="6" inputmode="numeric"></div>
+          </div>
+
+          <h3 class="sub">Charges</h3>
+          <div id="lines"></div>
+          <div class="btnrow tight"><button class="btn ghost" type="button" id="add-line">Add a line</button></div>
+
+          <div class="field"><label for="f-notes">Notes printed on the invoice</label><input type="text" id="f-notes" name="notes"></div>
+          <div class="btnrow">
+            <button class="btn primary" type="submit" id="save">Save</button>
+            <button class="btn ghost" type="button" id="dl-json" disabled>Download IRP file</button>
+            <button class="btn ghost" type="button" id="open-pdf" disabled>Open PDF</button>
+            <button class="btn ghost danger" type="button" id="delete" disabled>Delete draft</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card sticky" id="preview">
+        <h2>How it comes out</h2>
+        <div class="result-primary">
+          <div class="k" id="pv-k">Amount payable to you</div>
+          <div class="v" id="pv-v">₹0.00</div>
+          <div class="sub" id="pv-sub"></div>
+        </div>
+        <table class="breakdown" id="pv-table"><tbody></tbody></table>
+        <div class="appl" id="pv-appl"></div>
+        <ul class="issues" id="pv-issues"></ul>
+      </section>
+    </div>
+
+    <section class="card" id="irn-card" hidden>
+      <h2>IRN and signed QR</h2>
+      <div id="irn-none">
+        <ol class="steps">
+          <li>Save the invoice and <strong>download the IRP file</strong>.</li>
+          <li>Upload it through your GSP, ERP or the IRP's offline tool. This tool never connects to the IRP.</li>
+          <li>Paste the reply here — the whole JSON. The tool checks the signed QR certifies <em>this</em> invoice before keeping it.</li>
+        </ol>
+        <div class="field"><label for="irn-reply">IRP reply</label><textarea id="irn-reply" rows="6" spellcheck="false" placeholder='{"AckNo": ..., "AckDt": "...", "Irn": "...", "SignedQRCode": "..."}'></textarea></div>
+        <div class="btnrow"><button class="btn primary" type="button" id="attach">Check and attach</button></div>
+      </div>
+      <div id="irn-has" hidden>
+        <div class="irnbox">
+          <img id="irn-qr" alt="Signed QR code from the IRP" width="180" height="180">
+          <dl id="irn-dl"></dl>
+        </div>
+        <div id="cancel-box">
+          <h3 class="sub">Cancel the IRN</h3>
+          <p class="hint" id="cancel-hint"></p>
+          <div class="row2">
+            <div class="field"><label for="c-reason">Reason</label><select id="c-reason"></select></div>
+            <div class="field"><label for="c-remark">Remark</label><input type="text" id="c-remark" maxlength="100"></div>
+          </div>
+          <div class="btnrow"><button class="btn ghost danger" type="button" id="cancel">Record cancellation</button></div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- settings -->
+  <section class="panel" id="panel-settings" hidden>
+    <section class="card">
+      <h2>Your business</h2>
+      <form id="sup-form" autocomplete="off">
+        <div class="row2">
+          <div class="field"><label for="s-gstin">GSTIN</label><input type="text" id="s-gstin" data-sup="gstin" maxlength="15"></div>
+          <div class="field"><label for="s-legalName">Legal name</label><input type="text" id="s-legalName" data-sup="legalName"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="s-tradeName">Trade name</label><input type="text" id="s-tradeName" data-sup="tradeName"></div>
+          <div class="field"><label for="s-category">Business type</label>
+            <select id="s-category" data-sup="category">
+              <option value="gta">Goods transport agency (road, issues consignment notes)</option>
+              <option value="forwarder">Freight forwarder / customs broker</option>
+              <option value="3pl">3PL / warehousing / handling</option>
+              <option value="other">Other logistics</option>
+            </select></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="s-addr1">Address</label><input type="text" id="s-addr1" data-sup="addr1"></div>
+          <div class="field"><label for="s-addr2">Address line 2</label><input type="text" id="s-addr2" data-sup="addr2"></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="s-location">Town or city</label><input type="text" id="s-location" data-sup="location"></div>
+          <div class="field"><label for="s-pin">PIN code</label><input type="text" id="s-pin" data-sup="pin" maxlength="6" inputmode="numeric"></div>
+          <div class="field"><label for="s-phone">Phone</label><input type="text" id="s-phone" data-sup="phone"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="s-email">Email</label><input type="text" id="s-email" data-sup="email"></div>
+          <div class="field"><label for="s-gtaOption">GTA tax option <span class="hint">your declaration for the year</span></label>
+            <select id="s-gtaOption" data-sup="gtaOption">
+              <option value="rcm">Not opted — recipient pays under reverse charge</option>
+              <option value="fcm5">Opted forward charge, lower rate (no ITC)</option>
+              <option value="fcm12">Opted forward charge, higher rate (with ITC)</option>
+            </select></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="s-aato">Highest aggregate turnover, any FY since 2017-18 <span class="hint">₹</span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="s-aato" data-sup="aato" data-money inputmode="decimal"></div></div>
+          <div class="field"><label for="s-paymentNote">Bank / payment line on invoices</label><input type="text" id="s-paymentNote" data-sup="paymentNote"></div>
+        </div>
+        <div class="btnrow"><button class="btn primary" type="submit">Save business</button></div>
+      </form>
+    </section>
+
+    <section class="card gap">
+      <h2>Figures set by notification</h2>
+      <p class="hint">Every figure below is a default this tool ships with, labelled where it can change. <strong>Check current rules</strong> and change them here; the arithmetic follows your figure.</p>
+      <form id="par-form" autocomplete="off">
+        <div class="row2">
+          <div class="field"><label for="p-eInvoiceThreshold">E-invoice threshold <span class="hint">turnover above this</span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="p-eInvoiceThreshold" data-par="eInvoiceThreshold" data-money></div></div>
+          <div class="field"><label for="p-cancelWindowHours">IRN cancellation window <span class="hint">hours</span></label><input type="number" id="p-cancelWindowHours" data-par="cancelWindowHours" data-int min="0"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="p-reportingWindowDays">Reporting time limit <span class="hint">days</span></label><input type="number" id="p-reportingWindowDays" data-par="reportingWindowDays" data-int min="0"></div>
+          <div class="field"><label for="p-reportingWindowAato">…applies at turnover of</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="p-reportingWindowAato" data-par="reportingWindowAato" data-money></div></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="p-gtaRcmRate">GTA reverse charge <span class="hint">%</span></label><input type="text" id="p-gtaRcmRate" data-par="gtaRcmRate" data-rate></div>
+          <div class="field"><label for="p-gtaForwardLowRate">GTA forward, lower <span class="hint">%</span></label><input type="text" id="p-gtaForwardLowRate" data-par="gtaForwardLowRate" data-rate></div>
+          <div class="field"><label for="p-gtaForwardHighRate">GTA forward, higher <span class="hint">%</span></label><input type="text" id="p-gtaForwardHighRate" data-par="gtaForwardHighRate" data-rate></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="p-singleCarriageLimit">Exempt: one carriage up to</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="p-singleCarriageLimit" data-par="singleCarriageLimit" data-money></div></div>
+          <div class="field"><label for="p-singleConsigneeLimit">Exempt: one consignee up to</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="p-singleConsigneeLimit" data-par="singleConsigneeLimit" data-money></div></div>
+        </div>
+        <div class="field"><label for="p-irpPublicKeyPem">IRP public key or certificate (PEM) <span class="hint">optional — to verify the signature on each signed QR</span></label><textarea id="p-irpPublicKeyPem" data-par="irpPublicKeyPem" rows="4" spellcheck="false" placeholder="-----BEGIN PUBLIC KEY-----"></textarea></div>
+        <div class="btnrow"><button class="btn primary" type="submit">Save figures</button><button class="btn ghost" type="button" id="par-reset">Restore defaults</button></div>
+      </form>
+    </section>
+  </section>
+
+  <div class="note">
+    <p>This is a billing aid, not tax advice and not a GSP. It connects to no government system: you upload the IRP file yourself and paste the reply back. Rates, thresholds and time limits are set by notifications that change — each one is a figure under <strong>Business &amp; settings</strong> marked <em>check current rules</em>.</p>
+  </div>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span><a href="https://sreenivas-sadhu-prabhakara.github.io/freight-e-invoice-irn-maker-gta/">About this tool</a></span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

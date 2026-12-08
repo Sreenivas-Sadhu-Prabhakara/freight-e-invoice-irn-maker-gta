@@ -1,0 +1,16 @@
+# the built binary
+/freight-e-invoice-irn-maker-gta
+/freight-e-invoice-irn-maker-gta.exe
+
+# the register — customers, invoices and IRNs; never commit
+*-data.json
+*-data.json.tmp-*
+
+# local scratch
+.tmp/
+
+# editor and OS litter
+.DS_Store
+*.swp
+.idea/
+.vscode/
