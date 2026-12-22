@@ -85,8 +85,30 @@
     return api("GET", "/api/state").then(function (s) {
       state = s;
       $("#data-file").textContent = s.dataFile;
-      renderList(); fillSettings(); fillStates();
+      renderList(); fillSettings(); fillStates(); renderLawNote();
     }).catch(function (e) { flash(e.message, "bad"); });
+  }
+
+  // Saved figures that are out of date, each with one button to take the new
+  // one, and how many saved invoices were taxed by a rule that had ended.
+  function renderLawNote() {
+    var box = $("#law-note"); box.textContent = "";
+    state.outdated.forEach(function (o) {
+      var b = el("button", { class: "btn primary", type: "button", text: "Use " + rateText(o.current) + "% from now on" });
+      b.addEventListener("click", function () {
+        var p = Object.assign({}, state.params); p[o.param] = o.current;
+        b.disabled = true;
+        api("PUT", "/api/params", p).then(function (s) {
+          state = s; fillSettings(); renderList(); renderLawNote();
+          if (!$("#panel-edit").hidden && !(current && current.id)) preview();
+          flash("New rate saved. Invoices already saved keep the tax they were saved with.", "ok");
+        }).catch(function (err) { b.disabled = false; flash(err.message, "bad"); });
+      });
+      box.appendChild(el("p", { text: o.msg })); box.appendChild(b);
+    });
+    var n = state.invoices.filter(function (r) { return r.law; }).length;
+    if (n) box.appendChild(el("p", { text: (n === 1 ? "1 saved invoice needs" : n + " saved invoices need") + " a tax check, because a GST rule had changed by their date. The amounts have not been changed. Open the ones marked “Check tax” to see why." }));
+    box.hidden = !box.childNodes.length;
   }
 
   function renderList() {
@@ -107,7 +129,7 @@
       tb.appendChild(el("tr", {}, [
         el("td", { text: (r.docType === "INV" ? "" : r.docType + " ") + r.no }), el("td", { text: r.date }), el("td", { text: r.buyer }),
         el("td", { class: "num", text: rupees(r.payable) }), el("td", { text: r.reverseCharge ? "Yes" : "" }),
-        el("td", {}, [el("span", { class: "chip " + st[1], text: st[0] })]), el("td", {}, [open])
+        el("td", {}, [el("span", { class: "chip " + st[1], text: st[0] }), " ", r.law ? el("span", { class: "chip bad", text: "Check tax" }) : null]), el("td", {}, [open])
       ]));
     });
     var counts = $("#counts"); counts.textContent = "";
@@ -133,6 +155,7 @@
   function fillSettings() {
     $$("[data-sup]").forEach(function (i) { var v = state.supplier[i.dataset.sup]; i.value = i.hasAttribute("data-money") ? plain(v) : (v == null ? "" : v); });
     fillParams(state.params);
+    $$("[data-hint]").forEach(function (h) { h.textContent = state.paramHints[h.dataset.hint]; });
   }
   function fillParams(p) {
     $$("[data-par]").forEach(function (i) {
@@ -155,13 +178,13 @@
     e.preventDefault();
     var body;
     try { body = readForm("sup"); } catch (err) { flash(err.message, "bad"); return; }
-    api("PUT", "/api/supplier", body).then(function (s) { state = s; fillSettings(); renderList(); flash("Business details saved.", "ok"); }).catch(function (err) { flash(err.message, "bad"); });
+    api("PUT", "/api/supplier", body).then(function (s) { state = s; fillSettings(); renderList(); renderLawNote(); flash("Business details saved.", "ok"); }).catch(function (err) { flash(err.message, "bad"); });
   });
   $("#par-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var body;
     try { body = readForm("par"); } catch (err) { flash(err.message, "bad"); return; }
-    api("PUT", "/api/params", body).then(function (s) { state = s; fillSettings(); renderList(); flash("Figures saved.", "ok"); }).catch(function (err) { flash(err.message, "bad"); });
+    api("PUT", "/api/params", body).then(function (s) { state = s; fillSettings(); renderList(); renderLawNote(); flash("Figures saved.", "ok"); }).catch(function (err) { flash(err.message, "bad"); });
   });
   $("#par-reset").addEventListener("click", function () {
     var d = Object.assign({}, state.defaults, { irpPublicKeyPem: $("#p-irpPublicKeyPem").value.trim() });
@@ -199,8 +222,14 @@
     function sync() {
       rate.closest(".field").hidden = kind.value !== "taxable";
       ex.closest(".field").hidden = kind.value !== "exempt";
+      // The small-consignment exemptions are offered only for supplies before
+      // they ended, and on a credit note, which follows its invoice.
+      var ended = $("#inv-form").docType.value !== "CRN" && supplyDate() >= state.smallLoadsEnded;
+      $$("option", ex).forEach(function (o) {
+        if (/^(carriage|consignee)-limit$/.test(o.value)) o.hidden = o.disabled = ended && ex.value !== o.value;
+      });
     }
-    kind.addEventListener("change", sync); sync();
+    kind.addEventListener("change", sync); row.syncLine = sync; sync();
     del.addEventListener("click", function () { row.remove(); numberLines(); schedulePreview(); });
     return row;
   }
@@ -211,7 +240,7 @@
     var inv = {
       id: current ? current.id : "", docType: f.docType.value, no: f.no.value.trim(), date: f.date.value,
       refNo: f.refNo.value.trim(), refDate: f.refDate.value, notes: f.notes.value.trim(),
-      handoverState: parseInt(f.handoverState.value || "0", 10), buyer: {}, lines: []
+      handoverState: parseInt(f.handoverState.value || "0", 10), ecoGoods: $("#eco-row").hidden ? "" : f.ecoGoods.value, buyer: {}, lines: []
     };
     $$("[data-buyer]").forEach(function (i) { inv.buyer[i.dataset.buyer] = i.value.trim(); });
     $$("#lines .line").forEach(function (row) {
@@ -229,17 +258,24 @@
     var f = $("#inv-form");
     f.docType.value = inv.docType || "INV"; f.no.value = inv.no || ""; f.date.value = inv.date || state.today;
     f.refNo.value = inv.refNo || ""; f.refDate.value = inv.refDate || ""; f.notes.value = inv.notes || "";
-    f.handoverState.value = String(inv.handoverState || 0);
+    f.handoverState.value = String(inv.handoverState || 0); f.ecoGoods.value = inv.ecoGoods || "";
     var b = inv.buyer || {};
     $$("[data-buyer]").forEach(function (i) { i.value = b[i.dataset.buyer] || (i.dataset.buyer === "kind" ? "unregistered" : ""); });
     var lines = $("#lines"); lines.textContent = "";
     (inv.lines && inv.lines.length ? inv.lines : [null]).forEach(function (l) { lines.appendChild(lineRow(l)); });
     numberLines(); syncDoc();
   }
+  // The day whose rules apply: the original invoice's date for a note against it.
+  function supplyDate() {
+    var f = $("#inv-form");
+    return (f.docType.value !== "INV" && f.refDate.value) || f.date.value || state.today;
+  }
   function syncDoc() {
     var f = $("#inv-form");
+    $$("#lines .line").forEach(function (r) { r.syncLine(); });
     $("#ref-row").hidden = f.docType.value === "INV";
     $("#unreg-row").hidden = $("#b-gstin").value.trim() !== "";
+    $("#eco-row").hidden = $("#unreg-row").hidden || $("#b-kind").value !== "unregistered" || supplyDate() < state.ecoGoodsFrom;
   }
 
   function newInvoice() {
@@ -265,7 +301,10 @@
     $("#dl-json").disabled = !saved || st !== "ready";
     $("#open-pdf").disabled = !saved;
     $("#delete").disabled = !saved || !!(current && current.irn);
-    $("#irn-card").hidden = !saved || st === "no-irn" || st === "draft";
+    // An invoice whose only fault is an ended rate may already be with the IRP: its reply can still be attached.
+    var onlyLaw = !!v && v.computed.issues.every(function (i) { return i.level !== "error" || i.field === "law"; });
+    $("#irn-card").hidden = !saved || st === "no-irn" || (st === "draft" && !onlyLaw);
+    if (v) $("#irn-schema").textContent = v.computed.schema;
   }
 
   var previewTimer = null;

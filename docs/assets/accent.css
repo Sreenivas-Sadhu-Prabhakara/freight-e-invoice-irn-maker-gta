@@ -1,1 +1,2 @@
 :root{--tool:#0f766e}
+@media (max-width: 480px) { .topbar .brand { white-space: normal; line-height: 1.2; min-width: 0; } }

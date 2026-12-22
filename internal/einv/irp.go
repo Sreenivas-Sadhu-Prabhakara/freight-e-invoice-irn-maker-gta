@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// The IRP's e-invoice JSON, schema version 1.1 (INV-01), restricted to the
+// The IRP's e-invoice JSON, FORM GST INV-01, schema version 1.1 or 1.2 by date, restricted to the
 // fields a domestic B2B freight invoice uses. Amounts are json.Number built
 // from paise so no float ever sits between the invoice and the payload.
 
@@ -147,7 +147,7 @@ func BuildPayload(inv Invoice, s Supplier, p Params, c Computed) (Payload, error
 	b := inv.Buyer
 	buyerState, _ := CheckGSTIN(b.GSTIN)
 	out := Payload{
-		Version:  "1.1",
+		Version:  c.Schema,
 		TranDtls: TranDtls{TaxSch: "GST", SupTyp: "B2B", RegRev: regRev, IgstOnIntra: "N"},
 		DocDtls:  DocDtls{Typ: inv.DocType, No: inv.No, Dt: IRPDate(inv.Date)},
 		SellerDtls: Party{

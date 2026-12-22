@@ -7,7 +7,46 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
+
+// Rules that changed on a fixed date. Each date and past figure lives here only.
+const (
+	// GTA forward charge with input tax credit: 18% for supplies from 22 September
+	// 2025, 12% before. GST Council FAQ, September 2025, Q60:
+	// https://gstcouncil.gov.in/sites/default/files/2025-09/faq.pdf
+	GTAHighRateFrom        = "2025-09-22"
+	gtaHighRateNow    Rate = 18000
+	gtaHighRateBefore Rate = 12000
+
+	// The two small-consignment exemptions ended on 18 July 2022. Notification
+	// 04/2022–Central Tax (Rate), para (A)(f), omitted serial 21 (b) and (c):
+	// https://gstcouncil.gov.in/sites/default/files/2024-05/04_2022-ctr-eng_1.pdf
+	SmallLoadsEnded = "2022-07-18"
+
+	// From 1 November 2026 entry 21A (GTA service to unregistered persons) does
+	// not cover goods supplied through an e-commerce operator. Notification
+	// 07/2026–Central Tax (Rate), para (a)(iii):
+	// https://www.caalley.com/gst26/cgst-rate-notification-07.pdf
+	EcoGoodsTaxedFrom = "2026-11-01"
+
+	// FORM GST INV-01 is schema version 1.2 from 1 January 2027. Notification
+	// 05/2026–Central Tax, para 67:
+	// https://taxguru.in/wp-content/uploads/2026/10/central-tax-notification-no-05-2026-gst-rules-amended-for-2026-27.pdf
+	schema12From = "2027-01-01"
+)
+
+// onOrAfter reports whether d falls on or after a rule's date. An unreadable
+// (zero) date is judged by the rule in force now.
+func onOrAfter(d time.Time, rule string) bool {
+	return d.IsZero() || !d.Before(mustDay(rule))
+}
+
+func longDay(rule string) string { return mustDay(rule).Format("2 January 2006") }
+
+func dayBefore(rule string) string {
+	return mustDay(rule).AddDate(0, 0, -1).Format("2 January 2006")
+}
 
 // Params are every figure the tool relies on that a notification sets and a
 // later notification can change. Each is a default the owner can override in
@@ -26,19 +65,24 @@ type Params struct {
 
 	// GST on goods transport agency services. Under reverse charge the
 	// recipient pays GTARCMRate; a GTA that has opted to pay tax itself
-	// charges one of the two forward-charge rates. Check current rules.
+	// charges one of the two forward-charge rates. GTAForwardHighRate is for
+	// supplies from GTAHighRateFrom. Check current rules.
 	GTARCMRate         Rate `json:"gtaRcmRate"`
 	GTAForwardLowRate  Rate `json:"gtaForwardLowRate"`
 	GTAForwardHighRate Rate `json:"gtaForwardHighRate"`
 
 	// The small-consignment exemptions for GTA services: freight on one
 	// carriage, and freight for all goods to one consignee, at or below these.
-	// Check current rules.
+	// They apply only to supplies before SmallLoadsEnded.
 	SingleCarriageLimit  Paise `json:"singleCarriageLimit"`
 	SingleConsigneeLimit Paise `json:"singleConsigneeLimit"`
 
 	// The IRP lets an IRN be cancelled within this many hours of generation.
 	CancelWindowHours int `json:"cancelWindowHours"`
+
+	// Documents dated from this day go to the IRP as schema version 1.2, earlier
+	// ones as 1.1. A setting, because no portal notice says how long 1.1 is taken.
+	IRPSchema12From string `json:"irpSchema12From"`
 
 	// The IRP's public key or certificate in PEM form. When present, the
 	// signature on every signed QR attached is verified against it.
@@ -53,11 +97,58 @@ func DefaultParams() Params {
 		ReportingWindowAATO:  10_00_00_000_00, // ₹10 crore
 		GTARCMRate:           5000,
 		GTAForwardLowRate:    5000,
-		GTAForwardHighRate:   12000,
+		GTAForwardHighRate:   gtaHighRateNow,
 		SingleCarriageLimit:  1500_00,
 		SingleConsigneeLimit: 750_00,
 		CancelWindowHours:    24,
+		IRPSchema12From:      schema12From,
 	}
+}
+
+// ParamHints say beside a figure in Settings which dates it is for.
+func ParamHints() map[string]string {
+	old := "only up to " + dayBefore(SmallLoadsEnded) + ", ended since"
+	return map[string]string{
+		"gtaForwardHighRate":   fmt.Sprintf("%% from %s; %s%% is used before that", longDay(GTAHighRateFrom), gtaHighRateBefore),
+		"singleCarriageLimit":  old,
+		"singleConsigneeLimit": old,
+		"irpSchema12From":      "1.1 is used before this date",
+	}
+}
+
+// OutdatedFigure is a saved figure that a notification has since replaced.
+type OutdatedFigure struct {
+	Param   string `json:"param"`
+	Current Rate   `json:"current"`
+	Msg     string `json:"msg"`
+}
+
+// Outdated names the saved figures that are no longer the law. They are never
+// changed without the owner asking for it.
+func (p Params) Outdated() []OutdatedFigure {
+	out := []OutdatedFigure{}
+	if p.GTAForwardHighRate == gtaHighRateBefore {
+		out = append(out, OutdatedFigure{"gtaForwardHighRate", gtaHighRateNow, fmt.Sprintf(
+			"Your saved figure for GTA forward charge with input tax credit is %s%%. It is out of date since %s: the rate is now %s%%. Supplies before that date stay at %s%%.",
+			gtaHighRateBefore, longDay(GTAHighRateFrom), gtaHighRateNow, gtaHighRateBefore)})
+	}
+	return out
+}
+
+// gtaHighRateOn is the forward-charge rate with input tax credit on a day.
+func (p Params) gtaHighRateOn(day time.Time) Rate {
+	if onOrAfter(day, GTAHighRateFrom) {
+		return p.GTAForwardHighRate
+	}
+	return gtaHighRateBefore
+}
+
+// SchemaVersion is the e-invoice schema version for a document date.
+func (p Params) SchemaVersion(day time.Time) string {
+	if onOrAfter(day, p.IRPSchema12From) {
+		return "1.2"
+	}
+	return "1.1"
 }
 
 // Validate refuses figures that cannot be meant.
@@ -69,6 +160,9 @@ func (p Params) Validate() error {
 		return fmt.Errorf("a reporting window of %d days is not plausible", p.ReportingWindowDays)
 	case p.CancelWindowHours < 0 || p.CancelWindowHours > 24*365:
 		return fmt.Errorf("a cancellation window of %d hours is not plausible", p.CancelWindowHours)
+	}
+	if _, err := ParseDay(p.IRPSchema12From); err != nil {
+		return fmt.Errorf("start of schema version 1.2: %w", err)
 	}
 	for _, r := range []Rate{p.GTARCMRate, p.GTAForwardLowRate, p.GTAForwardHighRate} {
 		if r <= 0 || r > 28000 {

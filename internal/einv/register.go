@@ -42,9 +42,18 @@ func (r *Register) Normalise() {
 	if r.Params.GTAForwardHighRate == 0 {
 		r.Params.GTAForwardHighRate = d.GTAForwardHighRate
 	}
+	if r.Params.IRPSchema12From == "" {
+		r.Params.IRPSchema12From = d.IRPSchema12From
+	}
 	for i := range r.Invoices {
 		r.Invoices[i].Normalise()
 		r.Invoices[i].ID = r.Invoices[i].Key()
+		// Files from before GTATax was kept: every invoice was worked out with
+		// the saved figures whatever its date, so that is what it keeps.
+		if r.Invoices[i].GTATax == nil {
+			t := gtaTaxOn(r.Supplier, r.Params, time.Time{})
+			r.Invoices[i].GTATax = &t
+		}
 	}
 }
 
@@ -101,6 +110,23 @@ func (r *Register) Get(id string) (Invoice, bool) {
 	return Invoice{}, false
 }
 
+// taxFor is the GTA option and rates an invoice gets if it is saved now. A
+// credit or debit note follows the original invoice when that is on the
+// register; only a debit note against a wrongly rated one takes the right rate.
+func (r *Register) taxFor(inv Invoice) GTATax {
+	if inv.DocType == "CRN" || inv.DocType == "DBN" {
+		for _, o := range r.Invoices {
+			if o.DocType == "INV" && o.GTATax != nil && strings.EqualFold(o.No, strings.TrimSpace(inv.RefNo)) && o.Date == inv.RefDate {
+				if inv.DocType == "DBN" && o.GTATax.endedRate(supplyDay(o)) {
+					break
+				}
+				return *o.GTATax
+			}
+		}
+	}
+	return gtaTaxOn(r.Supplier, r.Params, supplyDay(inv))
+}
+
 // Put saves an invoice. inv.ID is the invoice being edited ("" for a new
 // one). The IRP issues one IRN per supplier, financial year, document type
 // and number, so the register refuses a second invoice under the same key,
@@ -129,7 +155,14 @@ func (r *Register) Put(inv Invoice) (Invoice, error) {
 		}
 		return Invoice{}, fmt.Errorf("%s %s already exists in %s", inv.DocType, inv.No, FinancialYear(mustDay(inv.Date)))
 	}
+	tax := r.taxFor(inv)
+	for _, is := range lawIssues(inv, tax) {
+		if is.Level == "error" {
+			return Invoice{}, errors.New(is.Msg)
+		}
+	}
 	inv.ID = key
+	inv.GTATax = &tax
 	inv.IRN, inv.Cancelled = nil, nil
 	if old >= 0 {
 		r.Invoices[old] = inv
@@ -159,8 +192,24 @@ func (r *Register) Remove(id string) error {
 }
 
 // Compute works out one invoice against the register's supplier and figures.
+// A saved invoice keeps the tax it was saved with; a new one gets today's.
 func (r *Register) Compute(inv Invoice, asOf time.Time) Computed {
-	return Compute(inv, r.Supplier, r.Params, asOf)
+	inv.Normalise()
+	now := r.taxFor(inv)
+	saved := inv.GTATax
+	if saved == nil {
+		inv.GTATax = &now
+	}
+	c := Compute(inv, r.Supplier, r.Params, asOf)
+	if saved != nil && *saved != now && inv.IRN == nil {
+		for _, l := range inv.Lines {
+			if l.Kind == LineGTA {
+				c.Issues = append(c.Issues, Issue{"warn", "gtaTax", "The GTA option or rates in your settings have changed since this was saved. It keeps the tax it was saved with; to work it out again, save it again."})
+				break
+			}
+		}
+	}
+	return c
 }
 
 // Payload builds the IRP request for one invoice.
@@ -286,6 +335,7 @@ type Summary struct {
 	Status        string `json:"status"`
 	Applicability string `json:"applicability"`
 	Errors        int    `json:"errors"`
+	Law           bool   `json:"law"` // taxed by a rule that had ended
 }
 
 // List summarises every invoice, newest first.
@@ -293,16 +343,17 @@ func (r *Register) List(asOf time.Time) []Summary {
 	out := []Summary{}
 	for _, inv := range r.Invoices {
 		c := r.Compute(inv, asOf)
-		n := 0
+		n, law := 0, false
 		for _, is := range c.Issues {
 			if is.Level == "error" {
 				n++
+				law = law || is.Field == "law" && inv.Cancelled == nil
 			}
 		}
 		out = append(out, Summary{
 			ID: inv.ID, DocType: inv.DocType, No: inv.No, Date: inv.Date, Buyer: inv.Buyer.LegalName,
 			Total: c.Total, Payable: c.Payable, ReverseCharge: c.ReverseCharge, Status: c.Status,
-			Applicability: c.Applicability.Status, Errors: n,
+			Applicability: c.Applicability.Status, Errors: n, Law: law,
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool {

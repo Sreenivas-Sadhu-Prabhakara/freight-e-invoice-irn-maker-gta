@@ -65,15 +65,23 @@ type stateResponse struct {
 	States        map[int]string    `json:"states"`
 	ExemptReasons map[string]string `json:"exemptReasons"`
 	CancelReasons map[int]string    `json:"cancelReasons"`
+	// Outdated are saved figures that are no longer the law; the dates tell the
+	// form which exemptions to offer and when to ask about e-commerce goods.
+	Outdated        []einv.OutdatedFigure `json:"outdated"`
+	ParamHints      map[string]string     `json:"paramHints"`
+	SmallLoadsEnded string                `json:"smallLoadsEnded"`
+	EcoGoodsFrom    string                `json:"ecoGoodsFrom"`
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	out := stateResponse{
 		Today: s.today().Format("2006-01-02"), DataFile: s.store.Path(), Defaults: einv.DefaultParams(),
 		States: einv.States, ExemptReasons: einv.ExemptReasons, CancelReasons: einv.CancelReasons,
+		ParamHints: einv.ParamHints(), SmallLoadsEnded: einv.SmallLoadsEnded, EcoGoodsFrom: einv.EcoGoodsTaxedFrom,
 	}
 	s.store.Read(func(reg *einv.Register) {
 		out.Supplier, out.Params, out.Invoices = reg.Supplier, reg.Params, reg.List(s.today())
+		out.Outdated = reg.Params.Outdated()
 	})
 	writeJSON(w, http.StatusOK, out)
 }
@@ -129,6 +137,7 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.Normalise()
+	in.GTATax = nil // a preview shows what saving would give
 	var out invoiceResponse
 	s.store.Read(func(reg *einv.Register) { out = s.view(reg, in) })
 	writeJSON(w, http.StatusOK, out)

@@ -19,6 +19,11 @@ input[type=date]:focus, textarea:focus { outline: 2px solid var(--tool); outline
   border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); }
 .flash[data-level="bad"] { border-left: 3px solid var(--bad); color: var(--bad); }
 .flash[data-level="ok"] { border-left: 3px solid var(--ok); color: var(--ok); }
+.lawnote { font-size: .9rem; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px;
+  background: var(--surface); color: var(--ink); padding: 12px 14px; margin: 0 0 16px; }
+.lawnote p { margin: 0 0 10px; }
+.lawnote .btn { margin-bottom: 10px; }
+.lawnote p:last-child { margin: 0; }
 .empty { font-size: .9rem; color: var(--ink-3); }
 
 .tablewrap { overflow-x: auto; }

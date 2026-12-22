@@ -81,11 +81,11 @@ func TestGTAReverseChargeInterState(t *testing.T) {
 func TestGTAForwardChargeIntraState(t *testing.T) {
 	c := Compute(invoice(buyer(kaBuyer), freight(10010_01)), gta(GTAFCMHigh), DefaultParams(), asOf())
 	lt := c.Lines[0]
-	// 6% of ₹10,010.01 = ₹600.6006, rounded half up to ₹600.60 on each half.
-	if lt.Treatment != "forward" || lt.Rate != 12000 || lt.CGST != 600_60 || lt.SGST != 600_60 || lt.IGST != 0 {
+	// 9% of ₹10,010.01 = ₹900.9009, rounded half up to ₹900.90 on each half.
+	if lt.Treatment != "forward" || lt.Rate != 18000 || lt.CGST != 900_90 || lt.SGST != 900_90 || lt.IGST != 0 {
 		t.Fatalf("line: %+v", lt)
 	}
-	if !c.Intra || c.ReverseCharge || c.Payable != c.Total || c.Total != 10010_01+1201_20 {
+	if !c.Intra || c.ReverseCharge || c.Payable != c.Total || c.Total != 10010_01+1801_80 {
 		t.Fatalf("computed: %+v", c)
 	}
 	c5 := Compute(invoice(buyer(kaBuyer), freight(1000_00)), gta(GTAFCMLow), DefaultParams(), asOf())
@@ -172,14 +172,20 @@ func TestExemptLinesAndLimits(t *testing.T) {
 	small := Line{Kind: LineExempt, Description: "Parcel", SAC: "996511", Amount: 1500_00, Exempt: "carriage-limit"}
 	over := Line{Kind: LineExempt, Description: "Parcel", SAC: "996511", Amount: 1500_01, Exempt: "carriage-limit"}
 	cons := Line{Kind: LineExempt, Description: "Parcel", SAC: "996511", Amount: 751_00, Exempt: "consignee-limit"}
-	c := Compute(invoice(buyer(kaBuyer), ok, small), gta(GTANotOpted), p, asOf())
+	// The small-consignment exemptions last applied on 17 July 2022.
+	then := func(l ...Line) Invoice {
+		i := invoice(buyer(kaBuyer), l...)
+		i.Date = "2022-07-17"
+		return i
+	}
+	c := Compute(then(ok, small), gta(GTANotOpted), p, asOf())
 	if len(errorsOf(c)) != 0 || c.Total != 21500_00 || c.Title != "Bill of supply" || c.Applicability.Status != "not-applicable" {
 		t.Fatalf("exempt invoice: %v %+v", errorsOf(c), c.Applicability)
 	}
-	if errs := errorsOf(Compute(invoice(buyer(kaBuyer), over), gta(GTANotOpted), p, asOf())); len(errs) != 1 || !strings.Contains(errs[0], "single-carriage") {
+	if errs := errorsOf(Compute(then(over), gta(GTANotOpted), p, asOf())); len(errs) != 1 || !strings.Contains(errs[0], "single-carriage") {
 		t.Fatalf("over the carriage limit: %v", errs)
 	}
-	if errs := errorsOf(Compute(invoice(buyer(kaBuyer), cons), gta(GTANotOpted), p, asOf())); len(errs) != 1 || !strings.Contains(errs[0], "single-consignee") {
+	if errs := errorsOf(Compute(then(cons), gta(GTANotOpted), p, asOf())); len(errs) != 1 || !strings.Contains(errs[0], "single-consignee") {
 		t.Fatalf("over the consignee limit: %v", errs)
 	}
 	// One exempt line and one taxable: a tax invoice, rate 0 on the exempt line.

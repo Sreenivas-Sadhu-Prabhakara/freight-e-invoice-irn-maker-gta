@@ -27,7 +27,7 @@ type GTAOption string
 const (
 	GTANotOpted GTAOption = "rcm"   // no declaration: the recipient pays under reverse charge
 	GTAFCMLow   GTAOption = "fcm5"  // forward charge at the low rate, without input tax credit
-	GTAFCMHigh  GTAOption = "fcm12" // forward charge at the high rate, with input tax credit
+	GTAFCMHigh  GTAOption = "fcm12" // forward charge at the high rate, with input tax credit; the id predates the 18% rate and is kept for saved files
 )
 
 // Supplier is the business issuing the invoices.
@@ -67,7 +67,7 @@ const (
 
 var recipientLabels = map[RecipientKind]string{
 	RecRegistered:    "Person registered under GST",
-	RecFactory:       "Factory registered under the Factories Act, 1948",
+	RecFactory:       "Factory registered under the Factories Act, 1948 or the OSH Code, 2020",
 	RecSociety:       "Registered society",
 	RecCoop:          "Co-operative society",
 	RecBodyCorporate: "Body corporate",
@@ -101,7 +101,7 @@ const (
 )
 
 // Exemption reasons for GTA freight. The two limits are tested against the
-// line amount.
+// line amount and ended on SmallLoadsEnded.
 var ExemptReasons = map[string]string{
 	"agri":            "Agricultural produce",
 	"essentials":      "Milk, salt, food grain (including flour, pulses and rice)",
@@ -140,9 +140,36 @@ type Invoice struct {
 	RefNo    string `json:"refNo"`   // the original invoice, for a credit or debit note
 	RefDate  string `json:"refDate"` // YYYY-MM-DD
 	Handover int    `json:"handoverState"`
+	// EcoGoods is "yes" or "no" for freight to an unregistered person: were the
+	// goods sold through an e-commerce operator? "" is not answered.
+	EcoGoods string `json:"ecoGoods,omitempty"`
 
+	// GTATax is what the invoice was saved with, so that a later change of rate
+	// or option cannot change an invoice already made.
+	GTATax    *GTATax       `json:"gtaTax,omitempty"`
 	IRN       *IRNRecord    `json:"irn,omitempty"`
 	Cancelled *Cancellation `json:"cancelled,omitempty"`
+}
+
+// GTATax is the GTA option and rates one invoice is worked out with.
+type GTATax struct {
+	Option      GTAOption `json:"option"`
+	RCMRate     Rate      `json:"rcmRate"`
+	ForwardRate Rate      `json:"forwardRate"`
+}
+
+// gtaTaxOn picks the option and rates in force for a supply on a day.
+func gtaTaxOn(s Supplier, p Params, day time.Time) GTATax {
+	t := GTATax{s.GTAOption, p.GTARCMRate, p.GTAForwardLowRate}
+	if s.GTAOption == GTAFCMHigh {
+		t.ForwardRate = p.gtaHighRateOn(day)
+	}
+	return t
+}
+
+// endedRate reports whether the tax uses the rate that ended before the day.
+func (t GTATax) endedRate(day time.Time) bool {
+	return t.Option == GTAFCMHigh && t.ForwardRate == gtaHighRateBefore && onOrAfter(day, GTAHighRateFrom)
 }
 
 // IRNRecord is what the IRP returned for this invoice, checked and kept.
@@ -212,6 +239,7 @@ type Computed struct {
 	Payable       Paise         `json:"payable"`
 	Words         string        `json:"words"`
 	Applicability Applicability `json:"applicability"`
+	Schema        string        `json:"schema"` // the IRP file's schema version
 	Issues        []Issue       `json:"issues"`
 	Status        string        `json:"status"` // draft, ready, irn, cancelled, no-irn
 }
@@ -253,6 +281,9 @@ func (inv *Invoice) Normalise() {
 	} else if inv.Buyer.Kind == "" || inv.Buyer.Kind == RecRegistered {
 		inv.Buyer.Kind = RecUnregistered
 	}
+	if inv.Buyer.Kind != RecUnregistered || (inv.EcoGoods != "yes" && inv.EcoGoods != "no") {
+		inv.EcoGoods = ""
+	}
 	for i := range inv.Lines {
 		l := &inv.Lines[i]
 		l.SAC = strings.TrimSpace(l.SAC)
@@ -273,18 +304,67 @@ func (inv Invoice) Key() string {
 	return FinancialYear(d) + "/" + inv.DocType + "/" + inv.No
 }
 
-// gtaTreatment decides how GTA freight is taxed for this buyer and supplier.
-func gtaTreatment(s Supplier, b Buyer, p Params) (treatment string, rate Rate, basis string) {
+// supplyDay is the day whose rules apply: the original invoice's date for a
+// credit or debit note that names it, otherwise the document date.
+func supplyDay(inv Invoice) time.Time {
+	if inv.DocType == "CRN" || inv.DocType == "DBN" {
+		if d, err := ParseDay(inv.RefDate); err == nil {
+			return d
+		}
+	}
+	return mustDay(inv.Date)
+}
+
+// lawIssues finds lines taxed by a rule that had ended on the day of supply.
+// They are errors, except on a credit note, which has to follow the invoice it
+// reverses even where that invoice was wrong.
+func lawIssues(inv Invoice, tax GTATax) []Issue {
+	out := []Issue{}
+	add := func(format string, a ...any) {
+		level := "error"
+		if inv.DocType == "CRN" {
+			level = "warn"
+		}
+		out = append(out, Issue{level, "law", fmt.Sprintf(format, a...)})
+	}
+	const fix = "If your customer already has this invoice, do not change it: raise a credit note against it and issue a new invoice, or a debit note for the tax not charged."
+	day := supplyDay(inv)
+	unregistered := inv.Buyer.GSTIN == "" && inv.Buyer.Kind == RecUnregistered
+	ecoTaxed := onOrAfter(day, EcoGoodsTaxedFrom)
+	for i, l := range inv.Lines {
+		switch {
+		case l.Kind == LineGTA && unregistered && ecoTaxed && inv.EcoGoods == "":
+			add("Line %d: say whether the goods were sold through an e-commerce operator. From %s that freight is taxed even when the customer is unregistered (Notification 07/2026–Central Tax (Rate)). It is shown as exempt until you answer.", i+1, longDay(EcoGoodsTaxedFrom))
+		case l.Kind == LineGTA && (!unregistered || ecoTaxed && inv.EcoGoods == "yes") && tax.endedRate(day):
+			add("Line %d charges %s%%, which ended on %s: the rate with input tax credit is %s%% for supplies from %s. Take the new rate under Settings, then save this invoice again. %s", i+1, gtaHighRateBefore, dayBefore(GTAHighRateFrom), gtaHighRateNow, longDay(GTAHighRateFrom), fix)
+		case l.Kind == LineExempt && (l.Exempt == "carriage-limit" || l.Exempt == "consignee-limit") && onOrAfter(day, SmallLoadsEnded):
+			add("Line %d: the small-consignment exemption ended on %s (Notification 04/2022–Central Tax (Rate)). Bill it as GTA freight, or choose the exemption for the goods carried. %s", i+1, dayBefore(SmallLoadsEnded), fix)
+		}
+	}
+	return out
+}
+
+// gtaTreatment decides how GTA freight is taxed for this invoice.
+func gtaTreatment(inv Invoice, tax GTATax) (treatment string, rate Rate, basis string) {
+	b := inv.Buyer
 	if b.GSTIN == "" && b.Kind == RecUnregistered {
+		if inv.EcoGoods == "yes" && onOrAfter(supplyDay(inv), EcoGoodsTaxedFrom) {
+			credit := "without"
+			if tax.Option == GTAFCMHigh {
+				credit = "with"
+			}
+			return "forward", tax.ForwardRate, "The goods were sold through an e-commerce operator, so the exemption for unregistered customers does not apply from " + longDay(EcoGoodsTaxedFrom) +
+				" (Notification 07/2026–Central Tax (Rate)). The customer is not on the reverse-charge list, so you charge the tax, at the GTA rate " + credit + " input tax credit. Check current rules."
+		}
 		return "exempt", 0, "GTA service to an unregistered person outside the reverse-charge list is exempt (Notification 12/2017–Central Tax (Rate), as amended). Check current rules."
 	}
-	switch s.GTAOption {
+	switch tax.Option {
 	case GTAFCMLow:
-		return "forward", p.GTAForwardLowRate, "GTA has opted to pay tax itself, at the rate without input tax credit (declaration under Notification 11/2017–Central Tax (Rate), as amended)."
+		return "forward", tax.ForwardRate, "GTA has opted to pay tax itself, at the rate without input tax credit (declaration under Notification 11/2017–Central Tax (Rate), as amended)."
 	case GTAFCMHigh:
-		return "forward", p.GTAForwardHighRate, "GTA has opted to pay tax itself, at the rate with input tax credit (declaration under Notification 11/2017–Central Tax (Rate), as amended)."
+		return "forward", tax.ForwardRate, "GTA has opted to pay tax itself, at the rate with input tax credit (declaration under Notification 11/2017–Central Tax (Rate), as amended)."
 	}
-	return "rcm", p.GTARCMRate, "GTA has not opted for forward charge and the recipient is a " + strings.ToLower(recipientLabels[b.Kind]) +
+	return "rcm", tax.RCMRate, "GTA has not opted for forward charge and the recipient is a " + strings.ToLower(recipientLabels[b.Kind]) +
 		": the recipient pays GST under reverse charge (Notification 13/2017–Central Tax (Rate), as amended; section 9(3) CGST Act)."
 }
 
@@ -338,11 +418,18 @@ func Compute(inv Invoice, s Supplier, p Params, asOf time.Time) Computed {
 	}
 	if inv.DocType == "CRN" || inv.DocType == "DBN" {
 		if inv.RefNo == "" || inv.RefDate == "" {
-			warn("refNo", "A %s should name the invoice it adjusts, with its date.", strings.ToLower(c.Title))
+			warn("refNo", "A %s should name the invoice it adjusts, with its date: that date decides the tax rate.", strings.ToLower(c.Title))
 		} else if _, err := ParseDay(inv.RefDate); err != nil {
 			bad("refDate", "Original invoice date: %v", err)
 		}
 	}
+
+	c.Schema = p.SchemaVersion(day)
+	tax := gtaTaxOn(s, p, supplyDay(inv))
+	if inv.GTATax != nil {
+		tax = *inv.GTATax
+	}
+	c.Issues = append(c.Issues, lawIssues(inv, tax)...)
 
 	// Buyer and place of supply (section 12(8) IGST Act for goods transport)
 	b := inv.Buyer
@@ -407,7 +494,7 @@ func Compute(inv Invoice, s Supplier, p Params, asOf time.Time) Computed {
 			if strings.TrimSpace(l.CNote) == "" {
 				warn(f, "Line %d: a GTA issues a consignment note for each carriage; record its number.", i+1)
 			}
-			lt.Treatment, lt.Rate, lt.Basis = gtaTreatment(s, b, p)
+			lt.Treatment, lt.Rate, lt.Basis = gtaTreatment(inv, tax)
 		case LineTaxable:
 			lt.Treatment, lt.Rate = "forward", l.Rate
 			lt.Basis = "Forward charge at the rate on the line."

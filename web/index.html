@@ -45,6 +45,9 @@
 
   <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
 
+  <!-- saved figures that are out of date, and invoices taxed by an ended rule -->
+  <div class="lawnote" id="law-note" role="status" hidden></div>
+
   <!-- invoices -->
   <section class="card panel" id="panel-list">
     <h2>Invoices, newest first</h2>
@@ -85,7 +88,7 @@
             <div class="field"><label for="b-kind">Unregistered buyer is a</label>
               <select id="b-kind" data-buyer="kind">
                 <option value="unregistered">Individual or other person</option>
-                <option value="factory">Factory (Factories Act, 1948)</option>
+                <option value="factory">Factory (Factories Act, 1948 or OSH Code, 2020)</option>
                 <option value="society">Registered society</option>
                 <option value="coop">Co-operative society</option>
                 <option value="body-corporate">Body corporate</option>
@@ -94,6 +97,8 @@
               </select></div>
             <div class="field"><label for="f-handover">Goods handed over in <span class="hint">sets place of supply</span></label><select id="f-handover" name="handoverState"></select></div>
           </div>
+          <div class="field" id="eco-row"><label for="f-ecoGoods">Were the goods sold through an e-commerce operator?</label>
+            <select id="f-ecoGoods" name="ecoGoods"><option value="">Choose yes or no</option><option value="no">No</option><option value="yes">Yes (an online marketplace or app)</option></select></div>
           <div class="row2">
             <div class="field"><label for="b-addr1">Address</label><input type="text" id="b-addr1" data-buyer="addr1"></div>
             <div class="field"><label for="b-addr2">Address line 2</label><input type="text" id="b-addr2" data-buyer="addr2"></div>
@@ -136,6 +141,7 @@
         <ol class="steps">
           <li>Save the invoice and <strong>download the IRP file</strong>.</li>
           <li>Upload it through your GSP, ERP or the IRP's offline tool. This tool never connects to the IRP.</li>
+          <li>This file is in e-invoice schema version <strong id="irn-schema"></strong>. If the IRP refuses the version, check its notes; the date of the change is a figure under Settings.</li>
           <li>Paste the reply here — the whole JSON. The tool checks the signed QR certifies <em>this</em> invoice before keeping it.</li>
         </ol>
         <div class="field"><label for="irn-reply">IRP reply</label><textarea id="irn-reply" rows="6" spellcheck="false" placeholder='{"AckNo": ..., "AckDt": "...", "Irn": "...", "SignedQRCode": "..."}'></textarea></div>
@@ -219,12 +225,13 @@
         <div class="row3">
           <div class="field"><label for="p-gtaRcmRate">GTA reverse charge <span class="hint">%</span></label><input type="text" id="p-gtaRcmRate" data-par="gtaRcmRate" data-rate></div>
           <div class="field"><label for="p-gtaForwardLowRate">GTA forward, lower <span class="hint">%</span></label><input type="text" id="p-gtaForwardLowRate" data-par="gtaForwardLowRate" data-rate></div>
-          <div class="field"><label for="p-gtaForwardHighRate">GTA forward, higher <span class="hint">%</span></label><input type="text" id="p-gtaForwardHighRate" data-par="gtaForwardHighRate" data-rate></div>
+          <div class="field"><label for="p-gtaForwardHighRate">GTA forward, higher <span class="hint" data-hint="gtaForwardHighRate"></span></label><input type="text" id="p-gtaForwardHighRate" data-par="gtaForwardHighRate" data-rate></div>
         </div>
         <div class="row2">
-          <div class="field"><label for="p-singleCarriageLimit">Exempt: one carriage up to</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="p-singleCarriageLimit" data-par="singleCarriageLimit" data-money></div></div>
-          <div class="field"><label for="p-singleConsigneeLimit">Exempt: one consignee up to</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="p-singleConsigneeLimit" data-par="singleConsigneeLimit" data-money></div></div>
+          <div class="field"><label for="p-singleCarriageLimit">Exempt: one carriage up to <span class="hint" data-hint="singleCarriageLimit"></span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="p-singleCarriageLimit" data-par="singleCarriageLimit" data-money></div></div>
+          <div class="field"><label for="p-singleConsigneeLimit">Exempt: one consignee up to <span class="hint" data-hint="singleConsigneeLimit"></span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="p-singleConsigneeLimit" data-par="singleConsigneeLimit" data-money></div></div>
         </div>
+        <div class="field"><label for="p-irpSchema12From">IRP file: schema version 1.2 for documents dated from <span class="hint" data-hint="irpSchema12From"></span></label><div class="inp"><input type="date" id="p-irpSchema12From" data-par="irpSchema12From" required></div></div>
         <div class="field"><label for="p-irpPublicKeyPem">IRP public key or certificate (PEM) <span class="hint">optional — to verify the signature on each signed QR</span></label><textarea id="p-irpPublicKeyPem" data-par="irpPublicKeyPem" rows="4" spellcheck="false" placeholder="-----BEGIN PUBLIC KEY-----"></textarea></div>
         <div class="btnrow"><button class="btn primary" type="submit">Save figures</button><button class="btn ghost" type="button" id="par-reset">Restore defaults</button></div>
       </form>

@@ -1,0 +1,261 @@
+{
+  "supplier": {
+    "gstin": "29ABCDE1234F1ZW",
+    "legalName": "Sharada Roadlines",
+    "tradeName": "",
+    "addr1": "12 Industrial Area",
+    "addr2": "",
+    "location": "Bengaluru",
+    "pin": "560022",
+    "phone": "",
+    "email": "",
+    "category": "gta",
+    "gtaOption": "fcm12",
+    "aato": 80000000000,
+    "paymentNote": ""
+  },
+  "params": {
+    "eInvoiceThreshold": 5000000000,
+    "reportingWindowDays": 30,
+    "reportingWindowAato": 10000000000,
+    "gtaRcmRate": 5000,
+    "gtaForwardLowRate": 5000,
+    "gtaForwardHighRate": 12000,
+    "singleCarriageLimit": 150000,
+    "singleConsigneeLimit": 75000,
+    "cancelWindowHours": 24,
+    "irpPublicKeyPem": ""
+  },
+  "invoices": [
+    {
+      "id": "2025-26/INV/OLD/1",
+      "docType": "INV",
+      "no": "OLD/1",
+      "date": "2025-08-10",
+      "buyer": {
+        "gstin": "29AAACG4321M1ZJ",
+        "legalName": "Kaveri Mills",
+        "tradeName": "",
+        "addr1": "Plot 4",
+        "addr2": "",
+        "location": "Mysuru",
+        "pin": "570001",
+        "state": 0,
+        "phone": "",
+        "email": "",
+        "kind": "registered"
+      },
+      "lines": [
+        {
+          "kind": "gta",
+          "description": "Freight",
+          "sac": "996511",
+          "cnote": "CN-1",
+          "vehicle": "",
+          "from": "",
+          "to": "",
+          "amount": 4500000,
+          "rate": 0,
+          "exempt": ""
+        }
+      ],
+      "notes": "",
+      "refNo": "",
+      "refDate": "",
+      "handoverState": 0
+    },
+    {
+      "id": "2026-27/INV/NEW/1",
+      "docType": "INV",
+      "no": "NEW/1",
+      "date": "2026-11-20",
+      "buyer": {
+        "gstin": "29AAACG4321M1ZJ",
+        "legalName": "Kaveri Mills",
+        "tradeName": "",
+        "addr1": "Plot 4",
+        "addr2": "",
+        "location": "Mysuru",
+        "pin": "570001",
+        "state": 0,
+        "phone": "",
+        "email": "",
+        "kind": "registered"
+      },
+      "lines": [
+        {
+          "kind": "gta",
+          "description": "Freight",
+          "sac": "996511",
+          "cnote": "CN-1",
+          "vehicle": "",
+          "from": "",
+          "to": "",
+          "amount": 4500000,
+          "rate": 0,
+          "exempt": ""
+        }
+      ],
+      "notes": "",
+      "refNo": "",
+      "refDate": "",
+      "handoverState": 0,
+      "irn": {
+        "irn": "abababababababababababababababababababababababababababababababab",
+        "ackNo": "112610012345678",
+        "ackDt": "2026-11-20 10:00:00",
+        "signedQrCode": "eyJhbGciOiAiUlMyNTYifQ.eyJkYXRhIjogIntcIlNlbGxlckdzdGluXCI6IFwiMjlBQkNERTEyMzRGMVpXXCIsIFwiQnV5ZXJHc3RpblwiOiBcIjI5QUFBQ0c0MzIxTTFaSlwiLCBcIkRvY05vXCI6IFwiTkVXLzFcIiwgXCJEb2NUeXBcIjogXCJJTlZcIiwgXCJEb2NEdFwiOiBcIjIwLzExLzIwMjZcIiwgXCJUb3RJbnZWYWxcIjogNTA0MDAsIFwiSXRlbUNudFwiOiAxLCBcIk1haW5Ic25Db2RlXCI6IFwiOTk2NTExXCIsIFwiSXJuXCI6IFwiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYlwiLCBcIklybkR0XCI6IFwiMjAyNi0xMS0yMCAxMDowMDowMFwifSJ9.c2ln",
+        "signature": "not verified: add the IRP public key under Settings to verify signatures",
+        "attachedAt": "2026-12-22 09:51:40"
+      }
+    },
+    {
+      "id": "2026-27/INV/NEW/2",
+      "docType": "INV",
+      "no": "NEW/2",
+      "date": "2026-11-21",
+      "buyer": {
+        "gstin": "29AAACG4321M1ZJ",
+        "legalName": "Kaveri Mills",
+        "tradeName": "",
+        "addr1": "Plot 4",
+        "addr2": "",
+        "location": "Mysuru",
+        "pin": "570001",
+        "state": 0,
+        "phone": "",
+        "email": "",
+        "kind": "registered"
+      },
+      "lines": [
+        {
+          "kind": "gta",
+          "description": "Freight",
+          "sac": "996511",
+          "cnote": "CN-1",
+          "vehicle": "",
+          "from": "",
+          "to": "",
+          "amount": 4500000,
+          "rate": 0,
+          "exempt": ""
+        }
+      ],
+      "notes": "",
+      "refNo": "",
+      "refDate": "",
+      "handoverState": 0
+    },
+    {
+      "id": "2026-27/INV/SMALL/1",
+      "docType": "INV",
+      "no": "SMALL/1",
+      "date": "2026-10-05",
+      "buyer": {
+        "gstin": "29AAACG4321M1ZJ",
+        "legalName": "Kaveri Mills",
+        "tradeName": "",
+        "addr1": "Plot 4",
+        "addr2": "",
+        "location": "Mysuru",
+        "pin": "570001",
+        "state": 0,
+        "phone": "",
+        "email": "",
+        "kind": "registered"
+      },
+      "lines": [
+        {
+          "kind": "exempt",
+          "description": "Parcel",
+          "sac": "996511",
+          "cnote": "",
+          "vehicle": "",
+          "from": "",
+          "to": "",
+          "amount": 140000,
+          "rate": 0,
+          "exempt": "carriage-limit"
+        }
+      ],
+      "notes": "",
+      "refNo": "",
+      "refDate": "",
+      "handoverState": 0
+    },
+    {
+      "id": "2026-27/INV/ECO/1",
+      "docType": "INV",
+      "no": "ECO/1",
+      "date": "2026-11-15",
+      "buyer": {
+        "gstin": "",
+        "legalName": "A Person",
+        "tradeName": "",
+        "addr1": "",
+        "addr2": "",
+        "location": "",
+        "pin": "",
+        "state": 0,
+        "phone": "",
+        "email": "",
+        "kind": "unregistered"
+      },
+      "lines": [
+        {
+          "kind": "gta",
+          "description": "Freight",
+          "sac": "996511",
+          "cnote": "CN-1",
+          "vehicle": "",
+          "from": "",
+          "to": "",
+          "amount": 90000,
+          "rate": 0,
+          "exempt": ""
+        }
+      ],
+      "notes": "",
+      "refNo": "",
+      "refDate": "",
+      "handoverState": 0
+    },
+    {
+      "id": "2026-27/CRN/CN/1",
+      "docType": "CRN",
+      "no": "CN/1",
+      "date": "2026-11-25",
+      "buyer": {
+        "gstin": "29AAACG4321M1ZJ",
+        "legalName": "Kaveri Mills",
+        "tradeName": "",
+        "addr1": "Plot 4",
+        "addr2": "",
+        "location": "Mysuru",
+        "pin": "570001",
+        "state": 0,
+        "phone": "",
+        "email": "",
+        "kind": "registered"
+      },
+      "lines": [
+        {
+          "kind": "gta",
+          "description": "Freight",
+          "sac": "996511",
+          "cnote": "CN-1",
+          "vehicle": "",
+          "from": "",
+          "to": "",
+          "amount": 4500000,
+          "rate": 0,
+          "exempt": ""
+        }
+      ],
+      "notes": "",
+      "refNo": "NEW/1",
+      "refDate": "2026-11-20",
+      "handoverState": 0
+    }
+  ]
+}
