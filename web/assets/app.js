@@ -107,7 +107,7 @@
       box.appendChild(el("p", { text: o.msg })); box.appendChild(b);
     });
     var n = state.invoices.filter(function (r) { return r.law; }).length;
-    if (n) box.appendChild(el("p", { text: (n === 1 ? "1 saved invoice needs" : n + " saved invoices need") + " a tax check, because a GST rule had changed by their date. The amounts have not been changed. Open the ones marked “Check tax” to see why." }));
+    if (n) box.appendChild(el("p", { text: (n === 1 ? "1 saved invoice needs" : n + " saved invoices need") + " a tax check: a GST rule was not in force on the invoice date, or a question is still open. The amounts have not been changed. Open the ones marked “Check tax” to see why." }));
     box.hidden = !box.childNodes.length;
   }
 
@@ -128,7 +128,7 @@
       open.addEventListener("click", function () { openInvoice(r.id); });
       tb.appendChild(el("tr", {}, [
         el("td", { text: (r.docType === "INV" ? "" : r.docType + " ") + r.no }), el("td", { text: r.date }), el("td", { text: r.buyer }),
-        el("td", { class: "num", text: rupees(r.payable) }), el("td", { text: r.reverseCharge ? "Yes" : "" }),
+        el("td", { class: "num", "data-label": "Payable", text: rupees(r.payable) }), el("td", { "data-label": "Reverse charge", text: r.reverseCharge ? "Yes" : "" }),
         el("td", {}, [el("span", { class: "chip " + st[1], text: st[0] }), " ", r.law ? el("span", { class: "chip bad", text: "Check tax" }) : null]), el("td", {}, [open])
       ]));
     });

@@ -272,3 +272,13 @@ func TestMoneyGrouping(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyDataFileIsRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.json")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenStore(path); err == nil || !strings.Contains(err.Error(), "backup") {
+		t.Fatalf("a cut-off file must not open as a new register: %v", err)
+	}
+}

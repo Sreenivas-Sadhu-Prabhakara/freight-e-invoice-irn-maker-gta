@@ -182,6 +182,87 @@ func TestPublishedFileKeepsItsValues(t *testing.T) {
 	}
 }
 
+// An owner who had already typed 18% got it on every date in the published
+// version, so its older invoices carry a rate that had not begun.
+func TestRateFromBeforeItBeganIsFlagged(t *testing.T) {
+	r := New()
+	if err := r.SetSupplier(gta(GTAFCMHigh)); err != nil {
+		t.Fatal(err)
+	}
+	for no, date := range map[string]string{"A/1": "2025-09-21", "A/2": "2025-09-22"} {
+		inv := on(date, invoice(buyer(kaBuyer), freight(45000_00)))
+		inv.No = no
+		r.Invoices = append(r.Invoices, inv)
+	}
+	r.Normalise()
+	for _, s := range r.List(asOf()) {
+		if s.Total != 53100_00 || s.Law != (s.No == "A/1") {
+			t.Errorf("%s: total %d, flagged %v", s.No, s.Total, s.Law)
+		}
+	}
+	old, _ := r.Get("2025-26/INV/A/1")
+	for _, i := range r.Compute(old, asOf()).Issues {
+		if i.Field == "gtaTax" {
+			t.Errorf("the settings did not change: %s", i.Msg)
+		}
+	}
+	old, err := r.Put(old)
+	if c := r.Compute(old, asOf()); err != nil || c.Total != 50400_00 || law(c) != "" {
+		t.Fatalf("saved again: %v %d %s", err, c.Total, law(c))
+	}
+}
+
+func TestNoteMessages(t *testing.T) {
+	r := published(t)
+	r.Params.GTAForwardHighRate = 18000
+	note := func(ref, date string) Computed {
+		inv := on("2026-12-06", invoice(buyer(kaBuyer), freight(45000_00)))
+		inv.DocType, inv.No, inv.RefNo, inv.RefDate = "CRN", "CN/9", ref, date
+		return r.Compute(inv, asOf())
+	}
+	missing := func(c Computed) bool {
+		for _, i := range c.Issues {
+			if strings.Contains(i.Msg, "is in this register") {
+				return true
+			}
+		}
+		return false
+	}
+	// A credit note that rightly reverses 12% is not told to credit itself.
+	c := note("NEW/1", "2026-11-20")
+	if m := law(c); c.Total != 50400_00 || !strings.HasPrefix(m, "warn") || strings.Contains(m, "raise a credit note") || missing(c) {
+		t.Fatalf("%d %s", c.Total, m)
+	}
+	// An invoice with an IRN is locked, so it is not told to save itself again.
+	locked, _ := r.Get("2026-27/INV/NEW/1")
+	for _, attached := range []bool{false, true} {
+		if locked.IRN = nil; attached {
+			locked.IRN = &IRNRecord{}
+		}
+		if m := law(r.Compute(locked, asOf())); strings.Contains(m, "save this invoice again") == attached || !strings.Contains(m, "credit note") {
+			t.Errorf("IRN %v: %s", attached, m)
+		}
+	}
+	// The date typed one day out finds no invoice, and the rate changes with it.
+	if c = note("NEW/1", "2026-11-21"); c.Total != 53100_00 || !missing(c) {
+		t.Fatalf("a wrong date must be said: %d %+v", c.Total, c.Issues)
+	}
+}
+
+// Notification 06/2026 gives delivery services for these goods one rate, 5%.
+func TestHighRateOnOperatorGoodsNamesTheOtherRate(t *testing.T) {
+	b := buyer("")
+	b.Kind = RecUnregistered
+	inv := on("2026-11-01", invoice(b, freight(1000_00)))
+	inv.EcoGoods = "yes"
+	for opt, want := range map[GTAOption]bool{GTAFCMHigh: true, GTAFCMLow: false, GTANotOpted: false} {
+		basis := Compute(inv, gta(opt), DefaultParams(), asOf()).Lines[0].Basis
+		if strings.Contains(basis, "06/2026") != want {
+			t.Errorf("%s: %s", opt, basis)
+		}
+	}
+}
+
 func TestNotesFollowTheOriginal(t *testing.T) {
 	r := published(t)
 	r.Params.GTAForwardHighRate = 18000

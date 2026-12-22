@@ -110,18 +110,23 @@ func (r *Register) Get(id string) (Invoice, bool) {
 	return Invoice{}, false
 }
 
+// original finds the invoice that a credit or debit note names, by number and date.
+func (r *Register) original(inv Invoice) *Invoice {
+	for i, o := range r.Invoices {
+		if o.DocType == "INV" && strings.EqualFold(o.No, strings.TrimSpace(inv.RefNo)) && o.Date == inv.RefDate {
+			return &r.Invoices[i]
+		}
+	}
+	return nil
+}
+
 // taxFor is the GTA option and rates an invoice gets if it is saved now. A
 // credit or debit note follows the original invoice when that is on the
 // register; only a debit note against a wrongly rated one takes the right rate.
 func (r *Register) taxFor(inv Invoice) GTATax {
 	if inv.DocType == "CRN" || inv.DocType == "DBN" {
-		for _, o := range r.Invoices {
-			if o.DocType == "INV" && o.GTATax != nil && strings.EqualFold(o.No, strings.TrimSpace(inv.RefNo)) && o.Date == inv.RefDate {
-				if inv.DocType == "DBN" && o.GTATax.endedRate(supplyDay(o)) {
-					break
-				}
-				return *o.GTATax
-			}
+		if o := r.original(inv); o != nil && o.GTATax != nil && !(inv.DocType == "DBN" && o.GTATax.wrongRate(supplyDay(*o))) {
+			return *o.GTATax
 		}
 	}
 	return gtaTaxOn(r.Supplier, r.Params, supplyDay(inv))
@@ -201,13 +206,18 @@ func (r *Register) Compute(inv Invoice, asOf time.Time) Computed {
 		inv.GTATax = &now
 	}
 	c := Compute(inv, r.Supplier, r.Params, asOf)
-	if saved != nil && *saved != now && inv.IRN == nil {
-		for _, l := range inv.Lines {
-			if l.Kind == LineGTA {
-				c.Issues = append(c.Issues, Issue{"warn", "gtaTax", "The GTA option or rates in your settings have changed since this was saved. It keeps the tax it was saved with; to work it out again, save it again."})
-				break
-			}
-		}
+	freight := false
+	for _, l := range inv.Lines {
+		freight = freight || l.Kind == LineGTA
+	}
+	if !freight || inv.IRN != nil {
+		return c
+	}
+	if saved != nil && *saved != now && !saved.wrongRate(supplyDay(inv)) {
+		c.Issues = append(c.Issues, Issue{"warn", "gtaTax", "The GTA option or rates in your settings have changed since this was saved. It keeps the tax it was saved with; to work it out again, save it again."})
+	}
+	if (inv.DocType == "CRN" || inv.DocType == "DBN") && inv.RefNo != "" && inv.RefDate != "" && r.original(inv) == nil {
+		c.Issues = append(c.Issues, Issue{"warn", "refNo", fmt.Sprintf("No invoice %s dated %s is in this register, so the tax is worked out from your settings for that date. Check the number and the date, and that the invoice charged the same.", strings.ToUpper(strings.TrimSpace(inv.RefNo)), IRPDate(inv.RefDate))})
 	}
 	return c
 }
@@ -335,7 +345,7 @@ type Summary struct {
 	Status        string `json:"status"`
 	Applicability string `json:"applicability"`
 	Errors        int    `json:"errors"`
-	Law           bool   `json:"law"` // taxed by a rule that had ended
+	Law           bool   `json:"law"` // taxed by a rule not in force on its date
 }
 
 // List summarises every invoice, newest first.

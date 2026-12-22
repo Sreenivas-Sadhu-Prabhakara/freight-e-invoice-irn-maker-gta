@@ -60,3 +60,14 @@ input[type=date]:focus, textarea:focus { outline: 2px solid var(--tool); outline
 [hidden] { display: none !important; }
 #data-file { max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
 @media (max-width: 640px) { #data-file { display: none; } }
+/* On a phone each invoice is a block, so its status and Open button stay on the screen. */
+@media (max-width: 640px) {
+  #list-table, #list-table tbody, #list-table tr, #list-table td { display: block; }
+  #list-table thead { display: none; }
+  #list-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #list-table td { border: 0; padding: 3px 0; }
+  #list-table td:first-child { font-weight: 700; }
+  #list-table td:empty { display: none; }
+  #list-table td[data-label] { text-align: left; }
+  #list-table td[data-label]::before { content: attr(data-label) ": "; font-family: var(--sans); color: var(--ink-3); }
+}
