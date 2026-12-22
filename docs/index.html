@@ -52,7 +52,7 @@
 
     <h2>A worked example</h2>
     <p>A Bengaluru GTA (GSTIN state 29) that has <em>not</em> opted to pay tax itself carries a truck load to Hosur for a Tamil Nadu company (GSTIN state 33). Freight ₹45,000, consignment note CN-1042.</p>
-    <pre>Recipient registered        → place of supply = Tamil Nadu (33), s. 12(8)(a)
+    <pre tabindex="0">Recipient registered        → place of supply = Tamil Nadu (33), s. 12(8)(a)
 33 ≠ 29                      → inter-state: IGST
 GTA not opted, recipient on
   the reverse-charge list    → reverse charge at 5%      (figure editable)
@@ -81,7 +81,7 @@ e-invoicing                  → optional: a GTA is exempt (Notf. 13/2020-CT)</p
 
     <h2>Install &amp; run</h2>
     <p>One binary, nothing outside the Go standard library. With Go 1.25 or later:</p>
-    <pre>git clone https://github.com/Sreenivas-Sadhu-Prabhakara/freight-e-invoice-irn-maker-gta
+    <pre tabindex="0">git clone https://github.com/Sreenivas-Sadhu-Prabhakara/freight-e-invoice-irn-maker-gta
 cd freight-e-invoice-irn-maker-gta
 go build -o freight-e-invoice-irn-maker-gta .
 ./freight-e-invoice-irn-maker-gta
