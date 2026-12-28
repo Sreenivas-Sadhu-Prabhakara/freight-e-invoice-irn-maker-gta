@@ -282,3 +282,27 @@ func TestEmptyDataFileIsRefused(t *testing.T) {
 		t.Fatalf("a cut-off file must not open as a new register: %v", err)
 	}
 }
+
+// A saved invoice that the tool now rejects (here 12% after it ended, as old data
+// files hold) must not print as a clean invoice ready to send.
+func TestPDFOfInvoiceWithErrorsIsMarkedDraft(t *testing.T) {
+	s := supplier()
+	s.GTAOption = einv.GTAFCMHigh
+	inv := freightInvoice()
+	inv.Buyer.GSTIN = "29AAACG4321M1ZJ"
+	asOf := time.Date(2026, 12, 28, 12, 0, 0, 0, einv.IST)
+	print := func(tax einv.GTATax) []byte {
+		inv.GTATax = &tax
+		raw, err := InvoicePDF(inv, s, einv.Compute(inv, s, einv.DefaultParams(), asOf))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	if raw := print(einv.GTATax{Option: einv.GTAFCMHigh, RCMRate: 5000, ForwardRate: 12000}); !bytes.Contains(raw, []byte("DRAFT - not to be issued")) {
+		t.Fatal("a 12% invoice dated after 21 September 2025 printed without a draft mark")
+	}
+	if raw := print(einv.GTATax{Option: einv.GTAFCMHigh, RCMRate: 5000, ForwardRate: 18000}); bytes.Contains(raw, []byte("DRAFT")) {
+		t.Fatal("a correct invoice printed as a draft")
+	}
+}

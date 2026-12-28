@@ -85,6 +85,13 @@ func InvoicePDF(inv einv.Invoice, s einv.Supplier, c einv.Computed) ([]byte, err
 		case "mandatory":
 			note = "DRAFT - e-invoicing is mandatory and no IRN is attached. Not a valid tax invoice until reported to the IRP."
 		}
+		// An invoice the tool rejects (often one saved under a rule since ended) must not print as one to send.
+		for _, is := range c.Issues {
+			if is.Level == "error" {
+				note += " DRAFT - not to be issued: " + is.Msg
+				break
+			}
+		}
 		for _, l := range pdf.Wrap(H, 8, right-left, note) {
 			text(left, 8, H, l)
 			next(10)
